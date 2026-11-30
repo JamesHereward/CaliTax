@@ -103,14 +103,25 @@ model <- fit_calitax("my_reference.fasta")
 model
 saveRDS(model, "my_reference_calitax.rds")
 
-# 2. Classify: a FASTA file, a DNAStringSet, or a dada2 sequence table
-seqtab <- readRDS("seqtab.nochim.rds")
-res <- classify_calitax(seqtab, model, check_coding = TRUE)   # check_coding: COI stop codons
+# 2. Classify ASVs from a FASTA file ...
+res <- classify_calitax("my_asvs.fasta", model, check_coding = TRUE)   # check_coding: COI stop codons
 
-# 3. Report, and a taxonomy table for phyloseq
-calitax_report(res, "calitax_report.html", asvs = seqtab, model = model,
+# 3. ... and write the report
+calitax_report(res, "calitax_report.html", asvs = "my_asvs.fasta", model = model,
                reference = "My reference")
-taxa <- calitax_tax_table(res, seqtab)
+write.csv(res, "calitax_taxonomy.csv", row.names = FALSE)
+```
+
+ASVs can be a FASTA file (as above), a `DNAStringSet`, a named character
+vector of sequences, or a dada2 sequence table. With a sequence table, the read
+and sample counts go into the report, and `calitax_tax_table()` gives a
+taxonomy table for phyloseq:
+
+```r
+seqtab <- readRDS("seqtab.nochim.rds")
+res <- classify_calitax(seqtab, model, check_coding = TRUE)
+calitax_report(res, "calitax_report.html", asvs = seqtab, model = model)
+taxa <- calitax_tax_table(res, seqtab)   # rows named by sequence, as in seqtab
 ```
 
 To try it on the small simulated data set that comes with the package:
