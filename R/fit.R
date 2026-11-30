@@ -375,13 +375,21 @@ fit_calitax <- function(ref_seqs,
     n_cases <- if (!is.null(train)) sum(train$rank == tail(ranks, 1L) & train$type == "novel") else 0L
     top_single <- which(cumsum(multi) == 0L)          # ranks shared by the whole reference
     stop_at <- if (length(top_single)) ranks[max(top_single)] else "no rank (unassigned)"
+    # example floors (typical for COI) for the unmodelled ranks they cover
+    ex <- c(order = 85, family = 90, genus = 95, species = 98)
+    ex <- ex[names(ex) %in% unmodelled]
+    if (!length(ex)) ex <- c(order = 85, family = 90, genus = 95, species = 98)
+    ex_txt <- paste0("c(", paste(names(ex), ex, sep = " = ", collapse = ", "), ")")
     warning(sprintf(paste0(
       "No probability model could be fitted for: %s. The reference is too small ",
       "(%d sequences, %d %s-level training cases; at least 20 present and 20 missing-taxon ",
       "cases are needed). classify_calitax() will not name these ranks unless a lower ",
       "rank confirms them, so ASVs will stop at %s. Use a larger reference, or give ",
-      "id_floors to classify_calitax() for the ranks you want named.%s"),
+      "identity floors for the ranks you want named, e.g.\n",
+      "  classify_calitax(asvs, model, id_floors = %s)\n",
+      "(typical values for COI; adjust them for your marker).%s"),
       paste(unmodelled, collapse = ", "), length(ref_dna), n_cases, tail(ranks, 1L), stop_at,
+      ex_txt,
       if (is.null(highest_learnable_present_d1)) " The scope floor is the default 80%." else ""),
       call. = FALSE)
   }
