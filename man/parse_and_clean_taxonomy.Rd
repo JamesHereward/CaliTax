@@ -7,6 +7,7 @@
 parse_and_clean_taxonomy(
   headers,
   ranks = NULL,
+  format = c("auto", "sintax", "dada2", "id_taxonomy"),
   fix_case = TRUE,
   verbose = TRUE
 )
@@ -14,8 +15,12 @@ parse_and_clean_taxonomy(
 \arguments{
 \item{headers}{Character vector of FASTA headers.}
 
-\item{ranks}{Optional character vector of rank names to keep, in order.
-\code{NULL} keeps every rank found.}
+\item{ranks}{Optional character vector of rank names. For SINTAX, the
+ranks to keep; for the dada2 and ID formats, the names of the levels in
+order. \code{NULL} uses every rank found, named as described above.}
+
+\item{format}{\code{"auto"} (detect from the headers), \code{"sintax"}, \code{"dada2"}
+or \code{"id_taxonomy"}.}
 
 \item{fix_case}{Merge case variants and capitalise taxon names.}
 
@@ -27,12 +32,30 @@ A character matrix with one row per header and one column per rank
 of case fixes per rank is in \code{attr(, "case_fixes")}.
 }
 \description{
-Reads the taxonomy from FASTA headers in SINTAX format
-(\verb{>id;tax=k:Metazoa,p:Arthropoda,...,s:Genus_species}) or semicolon format
-(\verb{>id Root;Metazoa;Arthropoda;...}), and fixes common problems:
+Reads the taxonomy from FASTA headers in any of these formats:
 }
 \details{
 \itemize{
+\item \strong{SINTAX} (vsearch/usearch):
+\verb{>MN123456;tax=k:Metazoa,p:Arthropoda,...,g:Aedes,s:Aedes_aegypti;}
+\item \strong{dada2} (\code{assignTaxonomy()} training sets): the taxonomy only, no
+sequence ID, e.g. \verb{>Metazoa;Arthropoda;Insecta;Diptera;Culicidae;Aedes;Aedes_aegypti;}.
+Six levels (ending at genus, as in many dada2 training sets) or seven
+(ending at species) both work;
+\item \strong{ID then taxonomy} (IDTAXA, QIIME-style):
+\verb{>MN123456 Root;Metazoa;Arthropoda;...;Aedes;Aedes_aegypti}.
+}
+
+For the dada2 and ID formats, levels are read by position and named
+\code{kingdom}, \code{phylum}, \code{class}, \code{order}, \code{family}, \code{genus}, \code{species} (or
+\code{domain} first, if there are eight). Pass \code{ranks} if your levels differ.
+Empty levels and \code{NA} stay empty, and their position is kept. Prefixes such
+as \code{k__} or \code{g__} are removed.
+
+Common problems are then fixed:
+\itemize{
+\item species given as an epithet only (\code{aegypti}) get their genus added
+(\code{Aedes_aegypti}), and spaces in species names become underscores;
 \item mixed \verb{d:} (domain) and \verb{k:} (kingdom) codes are merged into \code{kingdom}
 when no record has both;
 \item taxon names that differ only in case (\code{anopheles} and \code{Anopheles}) are
@@ -44,8 +67,14 @@ are merged to the most common label.
 }
 }
 \examples{
+# SINTAX
 parse_and_clean_taxonomy(c(
   "A1;tax=d:Animalia,p:Arthropoda,g:Aedes,s:Aedes_aegypti",
   "A2;tax=k:Metazoa,p:Arthropoda,g:aedes,s:aedes_albopictus"
+))
+# dada2 assignTaxonomy() format
+parse_and_clean_taxonomy(c(
+  "Metazoa;Arthropoda;Insecta;Diptera;Culicidae;Aedes;aegypti;",
+  "Metazoa;Arthropoda;Insecta;Diptera;Culicidae;Culex;Culex pipiens;"
 ))
 }

@@ -130,8 +130,7 @@ classify_calitax <- function(asvs,
                          threads = threads, vsearch_bin = vsearch_bin)
   }
   hq <- split(hits, factor(hits$query, levels = seq_along(query)))
-  ref_names <- sub(";.*$", "", names(ref_seqs))
-  if (!length(ref_names)) ref_names <- paste0("ref", seq_along(ref_seqs))
+  ref_names <- if (!is.null(model$ref_ids)) model$ref_ids else .ref_ids(names(ref_seqs))
 
   n <- length(query)
   R <- length(ranks)

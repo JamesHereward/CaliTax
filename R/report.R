@@ -352,7 +352,8 @@ document.addEventListener('mousemove',function(e){if(e.target.closest('.pt'))ret
     hits <- attr(res, "hits")
     top_hits <- vector("list", n)
     if (!is.null(hits) && !is.null(model) && nrow(hits)) {
-      rt <- model$ref_tax; rn <- sub(";.*$", "", names(model$ref_seqs))
+      rt <- model$ref_tax
+      rn <- if (!is.null(model$ref_ids)) model$ref_ids else .ref_ids(names(model$ref_seqs))
       hq <- split(hits, factor(hits$query, levels = seq_len(n)))
       for (i in seq_len(n)) {
         h <- hq[[i]]; if (!nrow(h)) next

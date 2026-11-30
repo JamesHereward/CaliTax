@@ -5,7 +5,7 @@
 CaliTax names ASVs, for example from [dada2](https://benjjneb.github.io/dada2/),
 from their nearest neighbours in a reference database. It decides how far down
 the taxonomy each ASV can be named using probability models that it calibrates
-on your own reference. It needs no fixed identity cut-offs and no assumptions
+on your own reference database. It needs no fixed identity cut-offs and no assumptions
 about where the barcode gap lies in your group.
 
 * An ASV from a species in the reference is named to species.
@@ -73,8 +73,11 @@ BiocManager::install(c("Biostrings", "DECIPHER"))
 remotes::install_github("JamesHereward/CaliTax")
 ```
 
-The figure and report use ggplot2, ragg, base64enc and jsonlite, if they are
-installed:
+**Optional packages for the report.** The barcode-gap figure and the
+interactive parts of the report (sequence pop-ups, export, the identity/margin
+chart) need ggplot2, ragg, base64enc and jsonlite. Classification works without
+them, and without them the report is still written, just without those parts.
+To get the full report:
 
 ```r
 install.packages(c("ggplot2", "ragg", "base64enc", "jsonlite"))
@@ -94,8 +97,8 @@ options(calitax.vsearch = "C:/tools/vsearch/bin/vsearch.exe")
 ```r
 library(CaliTax)
 
-# 1. Fit models to your reference (SINTAX or semicolon headers). Do this once
-#    per reference database and save the result.
+# 1. Fit models to your reference (SINTAX or dada2 format). Do this once per
+#    reference database and save the result.
 model <- fit_calitax("my_reference.fasta")
 model
 saveRDS(model, "my_reference_calitax.rds")
@@ -125,15 +128,33 @@ See `vignette("CaliTax")` and the help pages (`?fit_calitax`,
 
 ## Reference database format
 
-Headers can be SINTAX or semicolon-separated:
+CaliTax reads three header formats and detects which one you have:
 
 ```
->MN123456;tax=k:Metazoa,p:Arthropoda,c:Insecta,o:Diptera,f:Culicidae,g:Aedes,s:Aedes_aegypti
+# SINTAX (vsearch/usearch)
+>MN123456;tax=k:Metazoa,p:Arthropoda,c:Insecta,o:Diptera,f:Culicidae,g:Aedes,s:Aedes_aegypti;
+
+# dada2 assignTaxonomy() training set (no sequence ID)
+>Metazoa;Arthropoda;Insecta;Diptera;Culicidae;Aedes;Aedes_aegypti;
+
+# ID followed by the taxonomy (IDTAXA, QIIME-style)
 >MN123456 Root;Metazoa;Arthropoda;Insecta;Diptera;Culicidae;Aedes;Aedes_aegypti
 ```
 
+The dada2 and ID formats are read by position, as `kingdom`, `phylum`,
+`class`, `order`, `family`, `genus`, `species`. A six-level dada2 file ending
+at genus works too: CaliTax then names ASVs to genus at most. If your levels
+are different, name them with `ranks`, e.g.
+`fit_calitax("ref.fasta", ranks = c("phylum", "class", "order", "family", "genus", "species"))`.
+To override the detection, use `ref_format = "sintax"`, `"dada2"` or
+`"id_taxonomy"`. dada2 headers have no record ID, so best hits are reported
+as `ref1`, `ref2` and so on, in file order.
+
 CaliTax tidies the taxonomy as it reads it (`parse_and_clean_taxonomy()`):
 
+* prefixes such as `k__` or `g__` are removed, and empty levels stay empty;
+* species given as an epithet only (`aegypti`) get their genus added
+  (`Aedes_aegypti`), and spaces in species names become underscores;
 * `d:` and `k:` codes are merged;
 * names differing only in case (`anopheles` and `Anopheles`) are merged;
 * synonym labels that share a single child taxon are merged.
@@ -207,7 +228,7 @@ more cautious still.
 If you use CaliTax, please cite this repository:
 
 > Hereward, J. (2026). CaliTax: calibrated nearest-neighbour taxonomic
-> classification of amplicon sequence variants. R package version 0.1.0.
+> classification of amplicon sequence variants. R package version 0.1.1.
 > https://github.com/JamesHereward/CaliTax
 
 and the search tool you used: vsearch (Rognes et al. 2016, *PeerJ* 4:e2584)

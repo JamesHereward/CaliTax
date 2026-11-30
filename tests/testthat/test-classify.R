@@ -41,6 +41,22 @@ test_that("fit and classify with DECIPHER", {
   expect_match(html, "ASV1")
 })
 
+test_that("a dada2-format reference gives the same calls", {
+  skip_if_not_installed("DECIPHER")
+  dna <- Biostrings::readDNAStringSet(ref)
+  tax <- parse_and_clean_taxonomy(names(dna), verbose = FALSE)
+  # dada2 style: no ID, species as epithet only, trailing semicolon
+  epithet <- sub("^[^_]+_", "", tax[, "species"])
+  names(dna) <- paste0(apply(cbind(tax[, 1:6], epithet), 1, paste, collapse = ";"), ";")
+  f <- tempfile(fileext = ".fasta")
+  Biostrings::writeXStringSet(dna, f)
+  m <- fit_calitax(f, search = "decipher", threads = 1, verbose = FALSE)
+  expect_equal(m$ref_ids[1:2], c("ref1", "ref2"))
+  res <- classify_calitax(asvs, m, threads = 1)
+  check_calls(res)
+  expect_true(all(grepl("^ref[0-9]+$", stats::na.omit(res$best_hit))))
+})
+
 test_that("fit and classify with vsearch", {
   skip_if(is.null(CaliTax:::.find_vsearch(required = FALSE)), "vsearch not available")
   m <- fit_calitax(ref, search = "vsearch", threads = 1, verbose = FALSE)

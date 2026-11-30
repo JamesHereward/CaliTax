@@ -111,12 +111,15 @@
 #' the highest modelled rank, minus 2 points, and at least 75%).
 #'
 #' @param ref_seqs Reference sequences: a FASTA path or `DNAStringSet`. Headers
-#'   carry the taxonomy in SINTAX or semicolon format (see
-#'   [parse_and_clean_taxonomy()]).
+#'   carry the taxonomy in SINTAX format, dada2 `assignTaxonomy()` format, or
+#'   as an ID followed by the taxonomy (see [parse_and_clean_taxonomy()]).
 #' @param ref_taxonomy Optional taxonomy instead of the headers: a character
 #'   vector of headers, or a matrix with one column per rank.
 #' @param ranks Optional rank names to use, in order. `NULL` uses every rank
-#'   found.
+#'   found. For dada2-format headers, the names of the levels (default
+#'   `kingdom` to `species`).
+#' @param ref_format Header format: `"auto"` (detect), `"sintax"`, `"dada2"`
+#'   or `"id_taxonomy"`.
 #' @param gated_ranks Ranks to fit probability models for (default: all).
 #' @param n_sample Maximum number of reference sequences used as training
 #'   queries.
@@ -158,6 +161,7 @@
 fit_calitax <- function(ref_seqs,
                         ref_taxonomy = NULL,
                         ranks = NULL,
+                        ref_format = c("auto", "sintax", "dada2", "id_taxonomy"),
                         gated_ranks = NULL,
                         n_sample = 3000L,
                         max_per_leaf = 8L,
@@ -175,12 +179,16 @@ fit_calitax <- function(ref_seqs,
                         seed = 1L,
                         verbose = TRUE) {
   search <- .resolve_search(search[1L], vsearch_bin, verbose)
+  ref_format <- match.arg(ref_format)
   ref_dna <- .as_dna(ref_seqs)
   raw_tax <- if (is.null(ref_taxonomy)) names(ref_dna) else ref_taxonomy
+  hdr_format <- if (ref_format == "auto") .detect_ref_format(names(ref_dna)) else ref_format
+  ref_ids <- .ref_ids(names(ref_dna), hdr_format)
   ref_tax <- if (is.matrix(raw_tax)) {
     if (!is.null(ranks)) raw_tax[, intersect(ranks, colnames(raw_tax)), drop = FALSE] else raw_tax
   } else {
-    parse_and_clean_taxonomy(raw_tax, ranks = ranks, fix_case = fix_case, verbose = verbose)
+    parse_and_clean_taxonomy(raw_tax, ranks = ranks, format = ref_format, fix_case = fix_case,
+                             verbose = verbose)
   }
   ranks <- colnames(ref_tax)
   if (is.null(gated_ranks)) gated_ranks <- ranks
@@ -373,6 +381,7 @@ fit_calitax <- function(ref_seqs,
     scope_floor = scope_floor,
     ref_seqs = ref_dna,
     ref_tax = ref_tax,
+    ref_ids = ref_ids,
     parent_map = parent_map,
     training = train,
     settings = list(

@@ -8,6 +8,7 @@ fit_calitax(
   ref_seqs,
   ref_taxonomy = NULL,
   ranks = NULL,
+  ref_format = c("auto", "sintax", "dada2", "id_taxonomy"),
   gated_ranks = NULL,
   n_sample = 3000L,
   max_per_leaf = 8L,
@@ -28,14 +29,18 @@ fit_calitax(
 }
 \arguments{
 \item{ref_seqs}{Reference sequences: a FASTA path or \code{DNAStringSet}. Headers
-carry the taxonomy in SINTAX or semicolon format (see
-\code{\link[=parse_and_clean_taxonomy]{parse_and_clean_taxonomy()}}).}
+carry the taxonomy in SINTAX format, dada2 \code{assignTaxonomy()} format, or
+as an ID followed by the taxonomy (see \code{\link[=parse_and_clean_taxonomy]{parse_and_clean_taxonomy()}}).}
 
 \item{ref_taxonomy}{Optional taxonomy instead of the headers: a character
 vector of headers, or a matrix with one column per rank.}
 
 \item{ranks}{Optional rank names to use, in order. \code{NULL} uses every rank
-found.}
+found. For dada2-format headers, the names of the levels (default
+\code{kingdom} to \code{species}).}
+
+\item{ref_format}{Header format: \code{"auto"} (detect), \code{"sintax"}, \code{"dada2"}
+or \code{"id_taxonomy"}.}
 
 \item{gated_ranks}{Ranks to fit probability models for (default: all).}
 

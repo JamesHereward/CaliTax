@@ -23,12 +23,52 @@
        "or dada2 sequence table.", call. = FALSE)
 }
 
+# Reference header format: "sintax" (id;tax=k:..), "id_taxonomy" (id<space>a;b;c)
+# or "dada2" (a;b;c; with no ID)
+.detect_ref_format <- function(headers) {
+  h <- headers[!is.na(headers) & nzchar(headers)]
+  if (!length(h)) return("dada2")
+  if (mean(grepl("tax=", h, fixed = TRUE)) > 0.5) return("sintax")
+  # an ID token, whitespace, then a ;-separated taxonomy
+  id_tax <- grepl("^[^;[:space:]]+[[:space:]]+[^[:space:]].*;", h)
+  if (mean(id_tax) > 0.5) "id_taxonomy" else "dada2"
+}
+
+# Record IDs for reporting best hits: the ID part of each header, or ref1, ref2 ...
+# for dada2 headers, which have none.
+.ref_ids <- function(headers, format = .detect_ref_format(headers)) {
+  ids <- switch(format,
+                sintax = sub(";.*$", "", headers),
+                id_taxonomy = sub("[[:space:]].*$", "", headers),
+                rep(NA_character_, length(headers)))
+  bad <- is.na(ids) | !nzchar(ids)
+  ids[bad] <- paste0("ref", seq_along(headers))[bad]
+  ids
+}
+
 #' Parse and tidy reference taxonomy headers
 #'
-#' Reads the taxonomy from FASTA headers in SINTAX format
-#' (`>id;tax=k:Metazoa,p:Arthropoda,...,s:Genus_species`) or semicolon format
-#' (`>id Root;Metazoa;Arthropoda;...`), and fixes common problems:
+#' Reads the taxonomy from FASTA headers in any of these formats:
 #'
+#' * **SINTAX** (vsearch/usearch):
+#'   `>MN123456;tax=k:Metazoa,p:Arthropoda,...,g:Aedes,s:Aedes_aegypti;`
+#' * **dada2** (`assignTaxonomy()` training sets): the taxonomy only, no
+#'   sequence ID, e.g. `>Metazoa;Arthropoda;Insecta;Diptera;Culicidae;Aedes;Aedes_aegypti;`.
+#'   Six levels (ending at genus, as in many dada2 training sets) or seven
+#'   (ending at species) both work;
+#' * **ID then taxonomy** (IDTAXA, QIIME-style):
+#'   `>MN123456 Root;Metazoa;Arthropoda;...;Aedes;Aedes_aegypti`.
+#'
+#' For the dada2 and ID formats, levels are read by position and named
+#' `kingdom`, `phylum`, `class`, `order`, `family`, `genus`, `species` (or
+#' `domain` first, if there are eight). Pass `ranks` if your levels differ.
+#' Empty levels and `NA` stay empty, and their position is kept. Prefixes such
+#' as `k__` or `g__` are removed.
+#'
+#' Common problems are then fixed:
+#'
+#' * species given as an epithet only (`aegypti`) get their genus added
+#'   (`Aedes_aegypti`), and spaces in species names become underscores;
 #' * mixed `d:` (domain) and `k:` (kingdom) codes are merged into `kingdom`
 #'   when no record has both;
 #' * taxon names that differ only in case (`anopheles` and `Anopheles`) are
@@ -39,8 +79,11 @@
 #'   are merged to the most common label.
 #'
 #' @param headers Character vector of FASTA headers.
-#' @param ranks Optional character vector of rank names to keep, in order.
-#'   `NULL` keeps every rank found.
+#' @param ranks Optional character vector of rank names. For SINTAX, the
+#'   ranks to keep; for the dada2 and ID formats, the names of the levels in
+#'   order. `NULL` uses every rank found, named as described above.
+#' @param format `"auto"` (detect from the headers), `"sintax"`, `"dada2"`
+#'   or `"id_taxonomy"`.
 #' @param fix_case Merge case variants and capitalise taxon names.
 #' @param verbose Report the fixes made.
 #'
@@ -49,17 +92,26 @@
 #'   of case fixes per rank is in `attr(, "case_fixes")`.
 #' @export
 #' @examples
+#' # SINTAX
 #' parse_and_clean_taxonomy(c(
 #'   "A1;tax=d:Animalia,p:Arthropoda,g:Aedes,s:Aedes_aegypti",
 #'   "A2;tax=k:Metazoa,p:Arthropoda,g:aedes,s:aedes_albopictus"
 #' ))
+#' # dada2 assignTaxonomy() format
+#' parse_and_clean_taxonomy(c(
+#'   "Metazoa;Arthropoda;Insecta;Diptera;Culicidae;Aedes;aegypti;",
+#'   "Metazoa;Arthropoda;Insecta;Diptera;Culicidae;Culex;Culex pipiens;"
+#' ))
 parse_and_clean_taxonomy <- function(headers,
                                      ranks = NULL,
+                                     format = c("auto", "sintax", "dada2", "id_taxonomy"),
                                      fix_case = TRUE,
                                      verbose = TRUE) {
-  is_sintax <- mean(grepl("tax=", headers, fixed = TRUE)) > 0.5
+  format <- match.arg(format)
+  if (format == "auto") format <- .detect_ref_format(headers)
+  if (verbose) message("Reference taxonomy format: ", format)
 
-  if (is_sintax) {
+  if (format == "sintax") {
     tax_str <- ifelse(grepl("tax=", headers, fixed = TRUE), sub("^.*tax=", "", headers), "")
     tax_str <- sub(";.*$", "", tax_str)
     found <- unique(unlist(regmatches(tax_str, gregexpr("(?<=^|,)([a-z])(?=:)", tax_str, perl = TRUE))))
@@ -93,26 +145,43 @@ parse_and_clean_taxonomy <- function(headers,
       mat <- mat[, keep_r, drop = FALSE]
     }
   } else {
-    # Semicolon-delimited taxonomy, e.g. ">ID Root;Metazoa;Arthropoda;..."
-    body <- sub("^[^\\s;]+[\\s;]+", "", headers, perl = TRUE)
-    body <- sub("^Root;", "", body)
-    parts <- strsplit(body, ";", fixed = TRUE)
+    # Positional, semicolon-separated: dada2 ("Metazoa;Arthropoda;...;") or
+    # an ID followed by the taxonomy ("MN123 Root;Metazoa;...")
+    body <- if (format == "id_taxonomy") sub("^\\S+\\s+", "", headers, perl = TRUE) else headers
+    body <- sub("^\\s*Root;", "", body)
+    parts <- lapply(strsplit(body, ";", fixed = TRUE), function(p) {
+      p <- trimws(p)
+      p <- sub("^[a-z]__", "", p)                     # k__Metazoa -> Metazoa
+      p[p %in% c("", "NA", "na", "<NA>")] <- NA_character_
+      p
+    })
     max_r <- max(lengths(parts))
     r_names <- if (!is.null(ranks) && length(ranks) >= max_r) {
       ranks[seq_len(max_r)]
+    } else if (max_r <= 7L) {
+      c("kingdom", "phylum", "class", "order", "family", "genus", "species")[seq_len(max_r)]
     } else {
-      tail(unname(DEFAULT_RANK_MAP), max_r)
+      c(unname(DEFAULT_RANK_MAP), paste0("rank", seq_len(max(0L, max_r - 8L)) + 8L))[seq_len(max_r)]
     }
     mat <- matrix(NA_character_, nrow = length(headers), ncol = length(r_names),
                   dimnames = list(NULL, r_names))
     for (i in seq_along(parts)) {
-      p <- trimws(parts[[i]])
-      p <- p[nzchar(p)]
+      p <- parts[[i]]
       if (length(p)) {
         k <- min(length(p), ncol(mat))
         mat[i, seq_len(k)] <- p[seq_len(k)]
       }
     }
+  }
+
+  # Species as Genus_epithet: add the genus to bare epithets, spaces -> underscores
+  if (all(c("genus", "species") %in% colnames(mat))) {
+    sp <- gsub("\\s+", "_", trimws(mat[, "species"]))
+    bare <- !is.na(sp) & !grepl("_", sp, fixed = TRUE) & !is.na(mat[, "genus"]) &
+      tolower(sp) != tolower(mat[, "genus"])
+    sp[bare] <- paste0(mat[bare, "genus"], "_", sp[bare])
+    if (verbose && any(bare)) message("Added the genus to ", sum(bare), " species given as an epithet only.")
+    mat[, "species"] <- sp
   }
 
   # Merge capitalisation variants (e.g. 'anopheles' vs 'Anopheles')

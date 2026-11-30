@@ -1,3 +1,16 @@
+# CaliTax 0.1.1
+
+* Reference databases in dada2 `assignTaxonomy()` format
+  (`>Kingdom;Phylum;...;Genus;Species;`, no sequence ID) are now read
+  correctly, as well as SINTAX and "ID then taxonomy" headers. The format is
+  detected automatically; set it with `fit_calitax(ref_format = )` or
+  `parse_and_clean_taxonomy(format = )`.
+* Positional (dada2 / ID) taxonomies are now named from `kingdom` down, so
+  six-level genus-level training sets get the right rank names. Empty levels
+  keep their position, and `k__`-style prefixes are removed.
+* Species given as an epithet only get their genus added.
+* Best hits are reported by record ID (`ref1`, `ref2`, ... for dada2 headers).
+
 # CaliTax 0.1.0
 
 * First release.
