@@ -1,0 +1,45 @@
+Package: CaliTax
+Type: Package
+Title: Calibrated Nearest-Neighbour Taxonomic Classification of Amplicon
+    Sequence Variants
+Version: 0.1.0
+Authors@R:
+    person("James", "Hereward", email = "j.hereward@uq.edu.au",
+           role = c("aut", "cre"))
+Description: Assigns taxonomy to amplicon sequence variants (ASVs), for example
+    from 'dada2', by nearest-neighbour search against a reference database, and
+    decides how far down the taxonomy each ASV can be named using per-rank
+    probability models calibrated on the reference itself. The models are
+    trained by searching the reference against itself with each sequence, each
+    species and each genus hidden in turn, so they learn what an ASV from a
+    represented taxon and from a missing taxon looks like. ASVs not named to
+    species are labelled with their nearest reference species and the percentage
+    difference. Searches use 'vsearch' when it is installed and 'DECIPHER'
+    otherwise. Includes a self-contained HTML report.
+License: MIT + file LICENSE
+URL: https://github.com/JamesHereward/CaliTax
+BugReports: https://github.com/JamesHereward/CaliTax/issues
+Depends:
+    R (>= 4.1.0)
+Imports:
+    Biostrings,
+    data.table,
+    splines,
+    stats,
+    tools,
+    utils
+Suggests:
+    base64enc,
+    DECIPHER,
+    ggplot2,
+    jsonlite,
+    knitr,
+    ragg,
+    rmarkdown,
+    testthat (>= 3.0.0)
+biocViews:
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.1

@@ -1,0 +1,111 @@
+---
+title: "Getting started with CaliTax"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with CaliTax}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+has_search <- requireNamespace("DECIPHER", quietly = TRUE) || nzchar(Sys.which("vsearch"))
+knitr::opts_chunk$set(eval = has_search)
+```
+
+CaliTax assigns taxonomy to ASVs from their nearest neighbours in a reference
+database. It decides how far down the taxonomy each ASV can be named using
+probability models calibrated on that same reference. This vignette runs the
+whole workflow on the small simulated data set that comes with the package.
+
+## The example data
+
+The reference has 157 sequences from 36 invented species in 6 genera, with
+SINTAX headers. The 16 ASVs include 8 from species in the reference, 4 from
+species missing from it (their genus is present), 2 from a missing genus and 2
+off-target sequences.
+
+```{r}
+library(CaliTax)
+ref   <- system.file("extdata", "example_reference.fasta", package = "CaliTax")
+asvs  <- system.file("extdata", "example_asvs.fasta", package = "CaliTax")
+truth <- read.csv(system.file("extdata", "example_truth.csv", package = "CaliTax"))
+readLines(ref, n = 2)
+table(truth$type)
+```
+
+## 1. Fit the models
+
+`fit_calitax()` searches the reference against itself with each sequence,
+each species and each genus hidden in turn. It then fits, for each rank, the
+probability that the nearest-neighbour call is correct, given the identity to
+the best hit (`d1`) and the margin over the next taxon.
+
+```{r}
+model <- fit_calitax(ref, threads = 1)
+model
+```
+
+`prior_novel` (default 0.05) is how often you expect an ASV's taxon to be
+missing from the reference. Raise it if your reference is patchy, to be more
+cautious.
+
+The search uses vsearch if it can be found (on the `PATH`, or set
+`options(calitax.vsearch = "path/to/vsearch")`), and DECIPHER otherwise.
+
+## 2. Classify
+
+```{r}
+res <- classify_calitax(asvs, model, threads = 1, check_coding = TRUE)
+cbind(truth[, c("type", "species")],
+      res[, c("assigned_rank", "label", "p_species", "stopped_by")])
+```
+
+* The known species are named.
+* The missing species stop at genus, with a label giving their nearest
+  reference species and the percentage difference.
+* The missing genus and the off-target sequences are below the model's scope
+  floor and stay unassigned.
+
+`stopped_by` says why each ASV stopped where it did. `p_genus` and `p_species`
+are the calibrated probabilities.
+
+To try other settings without searching again, pass the earlier hits:
+
+```{r}
+strict <- classify_calitax(asvs, model, min_prob = 0.95, hits = attr(res, "hits"))
+table(strict$assigned_rank, useNA = "ifany")
+```
+
+## 3. Report
+
+```{r, eval = FALSE}
+calitax_report(res, "calitax_report.html", asvs = asvs, model = model,
+               reference = "Example reference")
+```
+
+The report is a single HTML file. It has counts per rank, a chart per genus,
+the barcode-gap figure with every ASV marked, and a chart of identity against
+margin. It also has tables of ASVs by deepest rank, with export to CSV or
+FASTA. Clicking an ASV shows its sequence and nearest reference species, with
+buttons to run NCBI BLAST or open BOLD.
+
+## With dada2
+
+```{r, eval = FALSE}
+seqtab <- readRDS("seqtab.nochim.rds")
+model  <- fit_calitax("my_reference.fasta")
+res    <- classify_calitax(seqtab, model, check_coding = TRUE)  # reads are recorded
+taxa   <- calitax_tax_table(res, seqtab)                         # for phyloseq::tax_table()
+calitax_report(res, "calitax_report.html", asvs = seqtab, model = model)
+```
+
+## Settings
+
+| Argument | Where | Default | Effect |
+|---|---|---|---|
+| `prior_novel` | `fit_calitax()` | 0.05 | Expected share of ASVs from taxa missing from the reference. Higher = more cautious. |
+| `min_prob` | `classify_calitax()` | 0.85 | Probability needed to name a rank. Higher = fewer, more reliable names. |
+| `id_floors` | `classify_calitax()` | none | Optional hard minimum identity per rank, e.g. `c(species = 97)`. |
+| `name_unresolved` | `classify_calitax()` | `FALSE` | Put the "sp. nr." label in the species column too. |
+| `search` | `fit_calitax()` | `"auto"` | `"vsearch"`, `"decipher"` or `"auto"`. |

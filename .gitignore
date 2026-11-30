@@ -1,0 +1,9 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rcheck/
+CaliTax_*.tar.gz
+/doc/
+/Meta/
+inst/doc

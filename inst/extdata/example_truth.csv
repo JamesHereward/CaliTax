@@ -1,0 +1,17 @@
+"asv","type","genus","species"
+"ASV1","known_species","Alphamyia","Alphamyia_prima"
+"ASV2","known_species","Alphamyia","Alphamyia_secunda"
+"ASV3","novel_species","Alphamyia","Alphamyia_septima"
+"ASV4","novel_species","Alphamyia","Alphamyia_octava"
+"ASV5","known_species","Betamyia","Betamyia_prima"
+"ASV6","known_species","Betamyia","Betamyia_secunda"
+"ASV7","novel_species","Betamyia","Betamyia_septima"
+"ASV8","novel_species","Betamyia","Betamyia_octava"
+"ASV9","known_species","Gammamyia","Gammamyia_prima"
+"ASV10","known_species","Gammamyia","Gammamyia_secunda"
+"ASV11","known_species","Deltamyia","Deltamyia_prima"
+"ASV12","known_species","Deltamyia","Deltamyia_secunda"
+"ASV13","novel_genus","Omegamyia","Omegamyia_prima"
+"ASV14","novel_genus","Omegamyia","Omegamyia_secunda"
+"ASV15","off_target",,
+"ASV16","off_target",,

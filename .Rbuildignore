@@ -1,0 +1,13 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^LICENSE\.md$
+^README\.Rmd$
+^data-raw$
+^\.github$
+^\.gitattributes$
+^\.gitignore$
+^man/figures/.*\.svg$
+^doc$
+^Meta$
+^CaliTax_.*\.tar\.gz$
+^CaliTax\.Rcheck$
