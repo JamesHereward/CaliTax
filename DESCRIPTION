@@ -2,7 +2,7 @@ Package: CaliTax
 Type: Package
 Title: Calibrated Nearest-Neighbour Taxonomic Classification of Amplicon
     Sequence Variants
-Version: 0.1.1
+Version: 0.1.2
 Authors@R:
     person("James", "Hereward", email = "j.hereward@uq.edu.au",
            role = c("aut", "cre"))

@@ -19,6 +19,14 @@
 #'
 #' "nr." means "near". It does not mean the ASV belongs to that species.
 #'
+#' **Ranks without a model.** A rank with a single taxon in the whole
+#' reference (for example one family) is accepted for any ASV above the scope
+#' floor. A rank with several taxa but no model (the reference was too small
+#' to fit one) and no `id_floors` entry is accepted only when a lower rank
+#' passes its model or floor; otherwise classification stops there with
+#' `stopped_by = "no_model"`. With a very small reference, give `id_floors`
+#' for the ranks you want named, or use a larger reference.
+#'
 #' @param asvs ASVs: a FASTA path, `DNAStringSet`, named character vector, or a
 #'   dada2 sequence table (samples in rows, ASV sequences as column names). A
 #'   sequence table also records reads and samples per ASV for
@@ -56,7 +64,9 @@
 #'     \item{`assigned_rank`}{Deepest rank named.}
 #'     \item{`stopped_by`}{Why classification stopped: `none`, `low_probability`,
 #'       `ambiguous_hits`, `inconsistent_hits`, `identity_floor`,
-#'       `below_scope_floor` or `no_hits`.}
+#'       `no_model` (the next rank has several taxa but the reference was too
+#'       small to fit a model for it; see Details), `below_scope_floor` or
+#'       `no_hits`.}
 #'     \item{`nearest_species`, `pct_diff_nearest`}{Nearest reference species
 #'       (separated by `|`) and percentage difference to the best hit.}
 #'     \item{`seq_len`, `gc_pct`, `min_stop_codons`, `putative_numt`}{With
@@ -122,6 +132,12 @@ classify_calitax <- function(asvs,
   }
   has_model <- ranks %in% names(model$models)
   gated <- has_model | !is.na(floors)
+  # Ranks with one taxon in the whole reference (e.g. a single-family database)
+  # are accepted above the scope floor. Ranks with several taxa but no model or
+  # floor are only accepted when a lower rank that passes a model or floor
+  # confirms them.
+  n_taxa <- vapply(ranks, function(rk) length(unique(na.omit(ref_tax[, rk]))), 1L)
+  single <- n_taxa <= 1L
 
   if (is.null(hits)) {
     hits <- .search_hits(search, query = query, ref_seqs = ref_seqs,
@@ -187,8 +203,8 @@ classify_calitax <- function(asvs,
       }
       cand[r] <- pr$taxon
       if (!gated[r]) {
-        # ranks without a model (e.g. one family) are accepted above the scope floor
-        deepest_ok <- r
+        # single-taxon rank: accepted; multi-taxon rank without a model: pending
+        if (single[r] && deepest_ok == r - 1L) deepest_ok <- r
         next
       }
       if (!is.na(floors[r]) && pr$d1 < floors[r]) {
@@ -203,9 +219,10 @@ classify_calitax <- function(asvs,
           break
         }
       }
-      deepest_ok <- r
+      deepest_ok <- r   # also confirms any pending ranks above
     }
-    k <- if (stop_reason == "none") R else deepest_ok
+    k <- deepest_ok
+    if (stop_reason == "none" && k < R) stop_reason <- "no_model"
     if (k > 0L) final[i, seq_len(k)] <- cand[seq_len(k)]
     diag$assigned_rank[i] <- if (k > 0L) ranks[k] else NA_character_
     diag$stopped_by[i] <- stop_reason

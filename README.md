@@ -173,6 +173,27 @@ CaliTax tidies the taxonomy as it reads it (`parse_and_clean_taxonomy()`):
 It does not remove anything. Records named only to genus (`Aedes_sp.`) lump
 unrelated species, so it is best to remove them before fitting.
 
+### Small references
+
+CaliTax learns from the reference, so the reference needs enough sequences:
+roughly 20 or more species, several of them with two or more sequences. With
+fewer, `fit_calitax()` warns that it could not fit a species model.
+`classify_calitax()` then names only the ranks shared by the whole reference
+(e.g. the phylum), and stops with `stopped_by = "no_model"`. To name further
+with a small reference, give identity floors, which classify like SINTAX or
+BLAST thresholds without probabilities:
+
+```r
+res <- classify_calitax(asvs, model,
+                        id_floors = c(order = 85, family = 90, genus = 95, species = 98))
+```
+
+A reference made only from the best hits of your ASVs has a further problem.
+Anything that isn't in it, such as bacteria amplified off-target, can only
+match the nearest thing that is. If off-target sequences are common, add
+representative ones (e.g. bacterial COI) to the reference so they have
+somewhere to go.
+
 ## Output
 
 `classify_calitax()` returns one row per ASV:
@@ -239,7 +260,7 @@ more cautious still.
 If you use CaliTax, please cite this repository:
 
 > Hereward, J. (2026). CaliTax: calibrated nearest-neighbour taxonomic
-> classification of amplicon sequence variants. R package version 0.1.1.
+> classification of amplicon sequence variants. R package version 0.1.2.
 > https://github.com/JamesHereward/CaliTax
 
 and the search tool you used: vsearch (Rognes et al. 2016, *PeerJ* 4:e2584)

@@ -71,7 +71,9 @@ A data frame with one row per ASV:
 \item{\code{assigned_rank}}{Deepest rank named.}
 \item{\code{stopped_by}}{Why classification stopped: \code{none}, \code{low_probability},
 \code{ambiguous_hits}, \code{inconsistent_hits}, \code{identity_floor},
-\code{below_scope_floor} or \code{no_hits}.}
+\code{no_model} (the next rank has several taxa but the reference was too
+small to fit a model for it; see Details), \code{below_scope_floor} or
+\code{no_hits}.}
 \item{\code{nearest_species}, \code{pct_diff_nearest}}{Nearest reference species
 (separated by \code{|}) and percentage difference to the best hit.}
 \item{\code{seq_len}, \code{gc_pct}, \code{min_stop_codons}, \code{putative_numt}}{With
@@ -101,6 +103,14 @@ the percentage difference, e.g. \code{"Anopheles sp. nr. bancroftii (3.7\%)"};
 }
 
 "nr." means "near". It does not mean the ASV belongs to that species.
+
+\strong{Ranks without a model.} A rank with a single taxon in the whole
+reference (for example one family) is accepted for any ASV above the scope
+floor. A rank with several taxa but no model (the reference was too small
+to fit one) and no \code{id_floors} entry is accepted only when a lower rank
+passes its model or floor; otherwise classification stops there with
+\code{stopped_by = "no_model"}. With a very small reference, give \code{id_floors}
+for the ranks you want named, or use a larger reference.
 }
 \examples{
 \donttest{

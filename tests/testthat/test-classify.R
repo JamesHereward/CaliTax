@@ -57,6 +57,31 @@ test_that("a dada2-format reference gives the same calls", {
   expect_true(all(grepl("^ref[0-9]+$", stats::na.omit(res$best_hit))))
 })
 
+test_that("a reference too small for models does not name species", {
+  skip_if_not_installed("DECIPHER")
+  dna <- Biostrings::readDNAStringSet(ref)
+  tiny <- dna[c(1:3, 20:22, 60:61, 100, 140)]          # 10 sequences, too few for models
+  expect_warning(m <- fit_calitax(tiny, search = "decipher", threads = 1, verbose = FALSE),
+                 "No probability model")
+  expect_length(m$models, 0)
+  res <- classify_calitax(asvs, m, threads = 1)
+  # family is the only rank shared by the whole reference: nothing below it is named
+  expect_true(all(is.na(res$genus)))
+  expect_true(any(res$stopped_by == "no_model"))
+  expect_false(any(res$stopped_by == "none"))
+  # with identity floors the user can still name ranks
+  res_f <- classify_calitax(asvs, m, hits = attr(res, "hits"),
+                            id_floors = c(genus = 90, species = 98))
+  expect_true(any(!is.na(res_f$species)))
+})
+
+test_that("NA in SINTAX headers is read as missing", {
+  m <- parse_and_clean_taxonomy(c("A;tax=k:Metazoa,p:Chordata,g:Homo,s:Homo_sapiens",
+                                  "B;tax=k:NA,p:NA,g:Scutigera,s:Scutigera_sp."), verbose = FALSE)
+  expect_true(is.na(m[2, "kingdom"]))
+  expect_equal(unique(na.omit(m[, "kingdom"])), "Metazoa")
+})
+
 test_that("fit and classify with vsearch", {
   skip_if(is.null(CaliTax:::.find_vsearch(required = FALSE)), "vsearch not available")
   m <- fit_calitax(ref, search = "vsearch", threads = 1, verbose = FALSE)

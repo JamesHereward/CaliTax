@@ -1,3 +1,18 @@
+# CaliTax 0.1.2
+
+* **Fix for small references.** When the reference is too small to fit a
+  probability model for a rank that has several taxa, that rank used to be
+  accepted for any ASV above the scope floor, so ASVs could be named to species
+  with no evidence. Such ranks are now accepted only when a lower rank passes
+  its model or identity floor; otherwise classification stops with
+  `stopped_by = "no_model"`. Ranks with a single taxon in the whole reference
+  (e.g. one family) behave as before, so results with a well-populated
+  reference are unchanged.
+* `fit_calitax()` warns when it cannot fit a species (leaf-rank) model, and
+  printing the model lists the ranks without one.
+* `NA`, `null` and empty values in SINTAX headers (e.g. `k:NA`) are read as
+  missing instead of as a taxon called "NA".
+
 # CaliTax 0.1.1
 
 * Reference databases in dada2 `assignTaxonomy()` format

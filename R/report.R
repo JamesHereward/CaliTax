@@ -107,6 +107,7 @@ calitax_report <- function(res, file = "calitax_report.html",
       identity_floor    = sprintf("identity below the %s floor", nxt),
       below_scope_floor = sprintf("below the scope floor (%.1f%%): probably outside the reference group", st$scope_floor),
       no_hits           = "no reference hit",
+      no_model          = sprintf("no probability model for %s: the reference is too small to fit one", nxt),
       none = "", s)
     if (is.null(out)) "" else out
   }

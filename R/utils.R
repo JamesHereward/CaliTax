@@ -174,6 +174,9 @@ parse_and_clean_taxonomy <- function(headers,
     }
   }
 
+  # Placeholder values count as missing (e.g. "k:NA" in SINTAX headers)
+  mat[!is.na(mat) & trimws(mat) %in% c("", "NA", "na", "<NA>", "null", "NULL")] <- NA_character_
+
   # Species as Genus_epithet: add the genus to bare epithets, spaces -> underscores
   if (all(c("genus", "species") %in% colnames(mat))) {
     sp <- gsub("\\s+", "_", trimws(mat[, "species"]))

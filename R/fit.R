@@ -365,7 +365,25 @@ fit_calitax <- function(ref_seqs,
   }
   if (verbose) {
     message(sprintf("Models fitted for: %s | scope floor %.1f%%",
-                    paste(names(models), collapse = ", "), scope_floor))
+                    if (length(models)) paste(names(models), collapse = ", ") else "none", scope_floor))
+  }
+  # Ranks that have several taxa but no model: classification can't go past
+  # them unless a lower rank's model (or an id floor) confirms them
+  multi <- vapply(ranks, function(rk) length(unique(na.omit(ref_tax[, rk]))) > 1L, TRUE)
+  unmodelled <- ranks[multi & !ranks %in% names(models)]
+  if (length(unmodelled) && tail(ranks, 1L) %in% unmodelled) {
+    n_cases <- if (!is.null(train)) sum(train$rank == tail(ranks, 1L) & train$type == "novel") else 0L
+    top_single <- which(cumsum(multi) == 0L)          # ranks shared by the whole reference
+    stop_at <- if (length(top_single)) ranks[max(top_single)] else "no rank (unassigned)"
+    warning(sprintf(paste0(
+      "No probability model could be fitted for: %s. The reference is too small ",
+      "(%d sequences, %d %s-level training cases; at least 20 present and 20 missing-taxon ",
+      "cases are needed). classify_calitax() will not name these ranks unless a lower ",
+      "rank confirms them, so ASVs will stop at %s. Use a larger reference, or give ",
+      "id_floors to classify_calitax() for the ranks you want named.%s"),
+      paste(unmodelled, collapse = ", "), length(ref_dna), n_cases, tail(ranks, 1L), stop_at,
+      if (is.null(highest_learnable_present_d1)) " The scope floor is the default 80%." else ""),
+      call. = FALSE)
   }
 
   parent_map <- lapply(seq_along(ranks), function(r) {
@@ -401,6 +419,12 @@ print.calitax_model <- function(x, ...) {
   cat(sprintf("  Reference:   %d sequences, %d species, ranks %s\n", length(x$ref_seqs),
               length(unique(na.omit(x$ref_tax[, ncol(x$ref_tax)]))), paste(st$ranks, collapse = ", ")))
   cat(sprintf("  Models for:  %s\n", if (length(x$models)) paste(names(x$models), collapse = ", ") else "none"))
+  multi <- vapply(st$ranks, function(rk) length(unique(na.omit(x$ref_tax[, rk]))) > 1L, TRUE)
+  unmod <- st$ranks[multi & !st$ranks %in% names(x$models)]
+  if (length(unmod)) {
+    cat(sprintf("  No model for: %s (several taxa, too few training cases). These ranks are named\n", paste(unmod, collapse = ", ")))
+    cat("                only when a lower rank's model or an id floor confirms them.\n")
+  }
   cat(sprintf("  Scope floor: %.1f%%   prior_novel: %s   search: %s\n", x$scope_floor, st$prior_novel, st$search))
   if (!is.null(x$summary)) {
     s <- x$summary[x$summary$min_prob == 0.85, c("rank", "precision", "recall_present", "novel_accepted")]
